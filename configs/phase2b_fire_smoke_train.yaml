@@ -1,0 +1,116 @@
+# =============================================================================
+# FireWatch AI — Phase 2B PROPOSED Training Configuration (NOT HISTORICAL)
+# =============================================================================
+# STATUS: TEMPLATE / BLOCKED — Do NOT run until a clean, deduplicated,
+# license-verified dataset with hard negatives and group-aware splits exists.
+#
+# IMPORTANT USAGE WARNING (IR-009):
+#   This file is a DOCUMENTED WRAPPER YAML containing `metadata`,
+#   `historical_v1`, `train_args`, and `environment_requirements`.
+#   It CANNOT be passed directly to `yolo train cfg=configs/phase2b_fire_smoke_train.yaml`
+#   because Ultralytics rejects unknown top-level wrapper keys.
+#
+#   To launch a Phase 2B run once prerequisites are met, extract `train_args`:
+#       python -c "import yaml; from ultralytics import YOLO; \
+#           cfg = yaml.safe_load(open('configs/phase2b_fire_smoke_train.yaml'))['train_args']; \
+#           YOLO(cfg.pop('model')).train(**cfg)"
+#   Or pass the selected `train_args` values to `yolo detect train ...`.
+#
+# This file clearly separates PROPOSED settings from HISTORICAL settings used
+# in runs/fire_smoke/yolo26n_fire_smoke_v1/args.yaml (Oct 2026 Colab run).
+# =============================================================================
+
+metadata:
+  status: "proposed_not_executed"
+  phase: "2B"
+  target_experiment_name: "yolo26n_fire_smoke_v2_curated"
+  direct_yolo_cfg_compatible: false
+
+# -----------------------------------------------------------------------------
+# HISTORICAL BASELINE (for comparison only — NOT recommended to repeat blindly)
+# Source: runs/fire_smoke/yolo26n_fire_smoke_v1/args.yaml (Colab T4, Oct 2026)
+# -----------------------------------------------------------------------------
+historical_v1:
+  ultralytics_version: "8.4.190"
+  pytorch_version: "2.11.0+cu130"
+  python_version: "3.13.16"
+  model_init: "yolo26n.pt"
+  dataset_source: "Roboflow fire-detection-h94rn/fire-and-smoke-detection-ydjqh v2"
+  epochs: 50
+  batch: 16
+  imgsz: 640
+  optimizer_requested: "auto"
+  optimizer_actual: "AdamW (override ignored lr0=0.01)"
+  lr0_requested: 0.01
+  lr0_actual: 0.001667
+  momentum_actual: 0.9
+  patience: 100
+  close_mosaic: 10
+  seed: 42
+  deterministic: true
+  negative_background_images: 0
+
+# -----------------------------------------------------------------------------
+# PROPOSED PHASE 2B TRAINING PARAMETERS (explicit — avoids optimizer=auto trap)
+# -----------------------------------------------------------------------------
+train_args:
+  task: detect
+  mode: train
+  model: "yolo26n.pt"                 # Pretrained COCO checkpoint (re-verify checksum on download)
+  data: "<PATH_TO_CURATED_DATA_YAML>" # Must point to group-split curated dataset w/ negatives
+  epochs: 60                          # Upper cap; rely on validation early stopping
+  patience: 15
+  imgsz: 640
+  batch: 16                           # Reduce to 8 if GPU VRAM < 8 GB
+  # Configurable device: use "" to auto-select CUDA GPU when available (else CPU),
+  # or override explicitly with "0", "0,1", "mps", or "cpu" at launch time.
+  device: ""
+  workers: 4                          # Tune for host CPU cores
+  seed: 42
+  deterministic: true
+
+  # Explicit optimizer, LR, and momentum so Ultralytics does NOT silently override.
+  # Ultralytics defaults `momentum` to 0.937 (SGD value) when `optimizer: AdamW` is
+  # passed without `momentum`; historical v1's `optimizer=auto` resolved to
+  # AdamW(lr=0.001667, momentum=0.9), so `momentum: 0.9` aligns beta1 with AdamW
+  # convention and historical v1.
+  optimizer: "AdamW"
+  lr0: 0.001
+  lrf: 0.01
+  momentum: 0.9
+  cos_lr: true
+  warmup_epochs: 3.0
+  weight_decay: 0.0005
+
+  # Regularization / augmentation (tune only on clean val split)
+  mosaic: 1.0
+  close_mosaic: 10
+  fliplr: 0.5
+  flipud: 0.0
+  hsv_h: 0.015
+  hsv_s: 0.7
+  hsv_v: 0.4
+  scale: 0.5
+  translate: 0.1
+  erasing: 0.4
+
+  val: true
+  plots: true
+  save: true
+  project: "runs/fire_smoke_phase2b"
+  name: "yolo26n_fire_smoke_v2_curated"
+  exist_ok: false
+
+# -----------------------------------------------------------------------------
+# PROPOSED OPTIONAL BASELINE ABLATION (for academic model-selection chapter)
+# Run with identical data.yaml, seed, epochs, imgsz, optimizer, LR, and momentum:
+#   - yolo26n.pt  (primary candidate)
+#   - yolo11n.pt  (comparable nano architecture baseline)
+#   - yolov8n.pt  (widely cited legacy baseline)
+# -----------------------------------------------------------------------------
+environment_requirements:
+  recommended_gpu: "NVIDIA T4 (16 GB VRAM) or better"
+  estimated_training_time_t4: "~45-90 minutes per 60-epoch run (depends on curated dataset size)"
+  pin_before_running:
+    - "Record exact Python, torch, torchvision, cuda, and ultralytics versions in output JSON"
+    - "Ensure end2end vs one2many inference mode matches between training, eval, and app"
