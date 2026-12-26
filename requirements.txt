@@ -1,4 +1,11 @@
 streamlit>=1.30.0
+# BLOCKER (FW-003): Do NOT pin an unverified ultralytics version yet.
+# models/best.pt was saved with ultralytics==8.4.190 (yolo26n.yaml end2end=True,
+# checkpoint head _end2end=False). Under ultralytics==8.4.62 inference runs via
+# one2many+NMS; 8.4.190 parity has not been re-verified without the dataset.
+# Versions <8.4.0 predate YOLO26 and cannot load models/best.pt.
 ultralytics>=8.1.0
+# Note: ultralytics declares opencv-python (non-headless); test Linux installs
+# for dual opencv-python / opencv-python-headless conflicts before pinning.
 opencv-python-headless
 pandas

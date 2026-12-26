@@ -6,6 +6,7 @@ __pycache__/
 # Bulky datasets and raw videos
 datasets/
 outputs/dashboard/temp_*
+outputs/dashboard/session_*/
 outputs/streamlit.log
 
 # Local config
